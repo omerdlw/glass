@@ -1,0 +1,116 @@
+import {
+  drawEdgeLight,
+  drawRefraction,
+  fold,
+  type Pieces,
+  type Profile,
+  profileKey,
+} from "./maps.js";
+import type { MapJob } from "./maps.worker.js";
+
+type MapRequest = {
+  slice: number;
+  radius: number;
+  bezel: number;
+  profile: Profile;
+};
+
+type Job = MapRequest & { key: string; done: ((map: Pieces) => void)[] };
+
+export function createMapSource(
+  density: number,
+  wanted: (key: string) => boolean,
+) {
+  const queue = new Map<string, Job>();
+  const running = new Map<number, Job>();
+  let ids = 0;
+  let busy = false;
+  let worker: Worker | null = null;
+  let closed = false;
+
+  try {
+    worker = new Worker(new URL("./maps.worker.js", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = ({ data }: MessageEvent<{ id: number; map: Pieces }>) =>
+      finish(data.id, data.map);
+    worker.onerror = () => {
+      worker?.terminate();
+      worker = null;
+      for (const job of running.values()) queue.set(job.key, job);
+      running.clear();
+      busy = false;
+      pump();
+    };
+  } catch {
+    worker = null;
+  }
+
+  const edges = new Map<string, ReturnType<typeof drawEdgeLight>>();
+  const drawHere = ({ slice, radius, bezel, profile }: MapRequest) => {
+    const shape = `${slice}r${radius}b${bezel}${profileKey(profile)}`;
+    let edge = edges.get(shape);
+    if (!edge) {
+      edge = drawEdgeLight(slice, radius, bezel, density, profile);
+      edges.set(shape, edge);
+    }
+    return fold(drawRefraction(slice, radius, bezel, density, profile), edge, slice);
+  };
+
+  function finish(id: number, map: Pieces) {
+    const job = running.get(id);
+    running.delete(id);
+    busy = false;
+    if (job && !closed) for (const done of job.done) done(map);
+    pump();
+  }
+
+  function pump() {
+    if (busy || closed) return;
+    for (const [key, job] of queue) {
+      queue.delete(key);
+      if (!wanted(key)) continue;
+      busy = true;
+      const id = ++ids;
+      running.set(id, job);
+      if (worker) {
+        const message: MapJob = {
+          id,
+          slice: job.slice,
+          radius: job.radius,
+          bezel: job.bezel,
+          density,
+          profile: job.profile,
+        };
+        worker.postMessage(message);
+      } else {
+        setTimeout(() => finish(id, drawHere(job)), 0);
+      }
+      return;
+    }
+  }
+
+  return {
+    request(key: string, shape: MapRequest, done: (map: Pieces) => void) {
+      for (const job of running.values())
+        if (job.key === key) {
+          job.done.push(done);
+          return;
+        }
+      const job = queue.get(key) ?? { ...shape, key, done: [] };
+      job.done.push(done);
+      queue.delete(key);
+      const rest = [...queue];
+      queue.clear();
+      queue.set(key, job);
+      for (const [k, other] of rest) queue.set(k, other);
+      pump();
+    },
+    close() {
+      closed = true;
+      queue.clear();
+      running.clear();
+      worker?.terminate();
+    },
+  };
+}

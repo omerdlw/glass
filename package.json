@@ -1,0 +1,57 @@
+{
+  "name": "@omerdlw/glass",
+  "version": "1.0.0",
+  "description": "Liquid glass engine for the DOM: SVG refraction lenses fitted to live elements, edge light, and spring-driven touch. No design: materials, selectors and variable names come from the app.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && node node_modules/typescript/bin/tsc -p tsconfig.json && ./node_modules/esbuild/bin/esbuild src/refraction/maps.worker.ts --bundle --format=esm --target=es2022 --outfile=dist/refraction/maps.worker.js --allow-overwrite",
+    "prepublishOnly": "npm run verify",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "test:maps": "npm run build && node rust/compare.mjs",
+    "check:changelog": "node scripts/release-notes.mjs",
+    "verify": "npm run check:changelog && npm run test:maps"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3"
+  },
+  "license": "MIT",
+  "author": "Ömer Deliavcı",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omerdlw/glass.git"
+  },
+  "bugs": {
+    "url": "https://github.com/omerdlw/glass/issues"
+  },
+  "homepage": "https://github.com/omerdlw/glass#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}

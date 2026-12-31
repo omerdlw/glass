@@ -1,0 +1,14 @@
+node_modules
+dist
+*.tgz
+.DS_Store
+
+# Rust build output
+rust/target/
+
+CLAUDE.md
+.claude/
+**/docs/superpowers/
+YAPILACAKLAR.md
+.env
+.env.local

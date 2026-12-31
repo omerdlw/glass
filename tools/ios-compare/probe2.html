@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><style>
+html,body{margin:0;background:#000;width:402px;height:874px;overflow:hidden}
+.bg{position:absolute;inset:0;background:url(bg.png) 0 0/402px 874px}
+.g{position:absolute;backdrop-filter:var(--lens,none);box-sizing:border-box;visibility:hidden}
+.g.on{visibility:visible}
+.c{left:20px;top:480px;width:120px;height:120px;border-radius:60px}
+.p{left:200px;top:500px;width:90px;height:48px;border-radius:24px}
+</style><div class=bg></div><div id=host></div>
+<script type=module>
+import {mountGlass,defineMaterials} from "./dist/index.js";
+const V=JSON.parse(decodeURIComponent(new URLSearchParams(location.search).get("v")));
+const mats={};
+V.forEach((p,i)=>{const f=p.cf||0;mats["v"+i]={ior:p.ior??1.52,abbe:0,toned:false,bezel:{share:p.cbs??.18,min:4,max:p.cbm??20},profile:{thickness:p.tl??2.94,power:p.pw??4},...(p.rs!==undefined?{reach:p.rs}:{}),bend:p.bend??1,frost:{small:f,large:f,rim:p.rf??1},edge:{gain:p.eg??1.25,blur:p.eb??0},magnify:p.m??0,absorb:0}});
+const host=document.getElementById("host");
+V.forEach((p,i)=>{for(const k of ["c","p"]){const e=document.createElement("div");e.className="g "+k;e.id=k+i;e.dataset.glass="v"+i;e.setAttribute("data-glass-live","");host.append(e)}});
+mountGlass({selector:".g",materials:defineMaterials(mats),material:e=>e.dataset.glass,skip:".none",lazy:".none",wake:".none",active:"data-active",live:"data-glass-live",attributes:["class","data-glass"],store:"probe2:"+Math.random(),vars:{lens:"--lens",tone:"--tone",bend:"--bend",bezel:"--bezel",bezelShare:"--bezel-share",stain:"--stain",paper:"--page",glint:()=>"--glint"}});
+window.show=i=>{document.querySelectorAll(".g").forEach(e=>e.classList.toggle("on",e.id.slice(1)==String(i)))};
+</script>
